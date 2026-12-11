@@ -5,7 +5,6 @@
   const I = window.I18N;
   const COLORS = { covid: '#d9821f', now: '#4a9de8', text: '#a4a9b1', text1: '#e9eaec', grid: '#2c3036', surface: '#17191d' };
   const FROM = -30, TO = 183; // de un mes antes del mínimo a seis meses después
-  const BASE_WINDOW = 3;      // el "mínimo" se busca ±3 días alrededor del día 0
   const MIN_SPAN = 7;         // zoom máximo: una semana
 
   // ---- formatos según el idioma ----
@@ -39,20 +38,18 @@
 
   function byDay(candles) { const m = new Map(); for (const c of candles) m.set(c.t, c); return m; }
 
-  // Día con el mínimo intradía más bajo entre start y end (incluidos).
+  // Día con el cierre diario más bajo entre start y end (incluidos).
+  // Las líneas se dibujan con cierres, así que el día 0 es el cierre más bajo
+  // y las dos líneas tocan exactamente el 0 % (1×) en el día 0.
   function lowestDay(candles, start, end) {
     let best = null;
-    for (const c of candles) if (c.t >= start && c.t <= end && (!best || c.l < best.l)) best = c;
+    for (const c of candles) if (c.t >= start && c.t <= end && (!best || c.c < best.c)) best = c;
     return best ? best.t : null;
   }
 
   function baseOf(map, anchor) {
-    let base = Infinity;
-    for (let d = -BASE_WINDOW; d <= BASE_WINDOW; d++) {
-      const c = map.get(anchor + d * DAY);
-      if (c && c.l < base) base = c.l;
-    }
-    return Number.isFinite(base) ? base : null;
+    const c = map.get(anchor);
+    return c ? c.c : null;
   }
 
   function compute(candles, anchorA, anchorB) {

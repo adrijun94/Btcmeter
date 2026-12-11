@@ -187,12 +187,15 @@
   sel.addEventListener('change', () => I.set(sel.value));
   I.onChange(() => {
     if (status.kind) onStatus(status.kind, status.via);
+    else $('liveStatus').querySelector('span').textContent = t('status.connecting');
     if (chart) { render(); chart.rebuild(); }
     window.BTCNews.renderPosts($('posts'));
     window.BTCNews.renderHeadlines($('headlines'), $('headlinesInfo'));
     if (live) onTick(live);
   });
   I.apply();
+  $('liveStatus').querySelector('span').textContent = t('status.connecting');
+  $('headlinesInfo').textContent = t('head.info');
   if (!candles.length) $('chartMsg').textContent = t('msg.loading');
   setYMode(yMode);
 
