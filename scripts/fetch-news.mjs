@@ -3,7 +3,6 @@
 import { writeFile } from 'node:fs/promises';
 
 const FEEDS = [
-  { source: 'Cointelegraph (ES)', url: 'https://es.cointelegraph.com/rss/tag/bitcoin' },
   { source: 'CriptoNoticias', url: 'https://www.criptonoticias.com/feed/', filter: true },
   { source: 'Bitcoin Magazine', url: 'https://bitcoinmagazine.com/.rss/full/' },
   { source: 'Cointelegraph', url: 'https://cointelegraph.com/rss/tag/bitcoin' },
