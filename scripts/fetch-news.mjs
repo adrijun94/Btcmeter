@@ -78,7 +78,7 @@ async function ask(system, user) {
   try {
     const r = await fetch('https://models.github.ai/inference/chat/completions', {
       method: 'POST', signal: ctrl.signal,
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
       body: JSON.stringify({
         model: MODEL, temperature: 0.2,
         response_format: { type: 'json_object' },
@@ -87,7 +87,9 @@ async function ask(system, user) {
     });
     const body = await r.text();
     if (!r.ok) throw new Error(`HTTP ${r.status}: ${body.slice(0, 300)}`);
-    const text = JSON.parse(body).choices?.[0]?.message?.content || '';
+    let text;
+    try { text = JSON.parse(body).choices?.[0]?.message?.content || ''; }
+    catch (_) { throw new Error(`unexpected reply (HTTP ${r.status} ${r.headers.get('content-type')}): ${body.slice(0, 200)}`); }
     return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''));
   } finally { clearTimeout(timer); }
 }
