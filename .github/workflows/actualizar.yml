@@ -11,7 +11,6 @@ permissions:
   contents: read
   pages: write
   id-token: write
-  models: read      # GitHub Models (free AI) for headline translations and the summary
 
 concurrency:
   group: pages
@@ -31,7 +30,7 @@ jobs:
       - name: Titulares de bitcoin
         run: node scripts/fetch-news.mjs
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}   # free Google Gemini key (repository secret)
           SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         continue-on-error: true
       - name: Precios diarios de BTC

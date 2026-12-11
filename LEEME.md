@@ -49,5 +49,5 @@ Los textos fijos de la web están en `assets/i18n.js`.
 ## Titulares y resumen IA
 
 - Los titulares salen solo de medios en inglés (lista en `scripts/fetch-news.mjs`). Se muestran traducidos al idioma de la página y el enlace abre la noticia original en inglés.
-- La traducción y el resumen los hace **GitHub Models** (IA gratuita de GitHub, con el permiso `models: read` de la tarea automática; sin claves). Solo se traducen los titulares nuevos y el resumen se renueva como mucho cada 2 horas, para quedar dentro del límite gratuito.
+- La traducción y el resumen los hace **Google Gemini** (nivel gratuito). La clave está guardada como secreto del repositorio `GEMINI_API_KEY` (Settings → Secrets and variables → Actions); nunca en los archivos. Solo se traducen los titulares nuevos y el resumen se renueva como mucho cada 2 horas, para quedar dentro del límite gratuito.
 - Si la IA falla o se agota el límite del día, la web sigue funcionando: los titulares nuevos salen en inglés y se mantiene el último resumen.
