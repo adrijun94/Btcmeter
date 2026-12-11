@@ -45,3 +45,9 @@ Los textos fijos de la web están en `assets/i18n.js`.
 - GitHub puede retrasar la tarea de cada 15 min unos minutos, y la **pausa si el repositorio pasa 60 días sin cambios**: publicar una noticia de vez en cuando lo evita (o reactívala en Actions).
 - El gráfico: el día 0 de cada línea es el día con el precio más bajo de la caída (COVID: entre el 15/02 y el 15/04/2020; actual: últimos 90 días). Cada línea es el cierre diario dividido por ese mínimo. Las fechas se pueden cambiar en "Ajustes de la comparación".
 - Dominio propio (opcional, de pago aparte): Settings → Pages → Custom domain.
+
+## Titulares y resumen IA
+
+- Los titulares salen solo de medios en inglés (lista en `scripts/fetch-news.mjs`). Se muestran traducidos al idioma de la página y el enlace abre la noticia original en inglés.
+- La traducción y el resumen los hace **GitHub Models** (IA gratuita de GitHub, con el permiso `models: read` de la tarea automática; sin claves). Solo se traducen los titulares nuevos y el resumen se renueva como mucho cada 2 horas, para quedar dentro del límite gratuito.
+- Si la IA falla o se agota el límite del día, la web sigue funcionando: los titulares nuevos salen en inglés y se mantiene el último resumen.

@@ -11,6 +11,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  models: read      # GitHub Models (free AI) for headline translations and the summary
 
 concurrency:
   group: pages
@@ -29,6 +30,9 @@ jobs:
           node-version: 22
       - name: Titulares de bitcoin
         run: node scripts/fetch-news.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         continue-on-error: true
       - name: Precios diarios de BTC
         run: node scripts/update-data.mjs

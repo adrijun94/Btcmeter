@@ -132,3 +132,12 @@ button:disabled { opacity: .4; cursor: default; }
 .chart-card.max .sub { display: none; }
 body.has-max { overflow: hidden; }
 @media (max-width: 560px) { .controls.icons { margin-left: 0; } }
+
+/* --- resumen IA --- */
+.ai-summary { background: var(--surface-2); border: 1px solid var(--line); border-left: 3px solid var(--now); border-radius: 10px; padding: 12px 14px; margin: 4px 0 12px; }
+.ai-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
+.ai-badge { font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--now); text-transform: uppercase; }
+.ai-when { font-size: 12px; color: var(--text-3); }
+.ai-summary #aiText { margin: 0 0 6px; }
+.ai-note { margin: 0; font-size: 12px; color: var(--text-3); }
+.headlines .orig { font-size: 12px; color: var(--text-3); }

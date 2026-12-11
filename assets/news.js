@@ -43,18 +43,34 @@
   }
 
   async function renderHeadlines(el, info) {
+    const box = document.getElementById('aiSummary');
     try {
       const j = await getJSON('data/headlines.json');
       const items = (Array.isArray(j.items) ? j.items : []).filter(i => i && i.title && safeUrl(i.link));
       const upd = parseDate(j.updated);
       info.textContent = upd ? t('head.updated', { date: fmtShort.format(upd) }) : t('head.info');
+
+      // Resumen IA (en el idioma de la página; si falta, en inglés)
+      const sm = j.summary && j.summary.text;
+      const smText = sm && (sm[I.lang] || sm.en);
+      if (box && smText) {
+        document.getElementById('aiText').textContent = smText;
+        const d = parseDate(j.summary.updated);
+        document.getElementById('aiWhen').textContent = d ? t('ai.when', { date: fmtShort.format(d) }) : '';
+        box.hidden = false;
+      } else if (box) box.hidden = true;
+
       if (!items.length) { el.innerHTML = `<li class="muted">${esc(t('head.none'))}</li>`; return; }
       el.innerHTML = items.slice(0, 30).map(i => {
         const d = parseDate(i.date);
-        return `<li><a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a>
+        const shown = (I.lang !== 'en' && i.t && i.t[I.lang]) || i.title;
+        const translated = shown !== i.title;
+        return `<li><a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener noreferrer" hreflang="en"${translated ? ` lang="${esc(I.lang)}"` : ''}>${esc(shown)}</a>
+          ${translated ? `<div class="orig" lang="en">${esc(t('head.orig', { title: i.title }))}</div>` : ''}
           <div class="meta">${esc(i.source || '')}${d ? ' · ' + esc(fmtShort.format(d)) : ''}</div></li>`;
       }).join('');
     } catch (e) {
+      if (box) box.hidden = true;
       el.innerHTML = `<li class="muted">${esc(t('head.none'))}</li>`;
     }
   }
