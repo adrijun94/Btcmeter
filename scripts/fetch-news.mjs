@@ -77,7 +77,7 @@ async function ask(system, user) {
   const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 90000);
   try {
     const r = await fetch('https://models.github.ai/inference/chat/completions', {
-      method: 'POST', signal: ctrl.signal,
+      method: 'POST', signal: ctrl.signal, redirect: 'manual',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
       body: JSON.stringify({
         model: MODEL, temperature: 0.2,
@@ -86,6 +86,7 @@ async function ask(system, user) {
       })
     });
     const body = await r.text();
+    if (r.status >= 300 && r.status < 400) throw new Error(`redirected (HTTP ${r.status}) to ${r.headers.get('location')}`);
     if (!r.ok) throw new Error(`HTTP ${r.status}: ${body.slice(0, 300)}`);
     let text;
     try { text = JSON.parse(body).choices?.[0]?.message?.content || ''; }
