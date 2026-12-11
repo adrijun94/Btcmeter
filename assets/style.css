@@ -1,0 +1,111 @@
+:root {
+  --bg: #111316;
+  --surface: #17191d;
+  --surface-2: #1f2227;
+  --line: #2c3036;
+  --text: #e9eaec;
+  --text-2: #a4a9b1;
+  --text-3: #7d838c;
+  --covid: #d9821f;
+  --now: #4a9de8;
+  --up: #3fb27f;
+  --down: #e5604f;
+  --radius: 12px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+a { color: var(--now); }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+.muted { color: var(--text-3); }
+
+.top { position: sticky; top: 0; z-index: 10; background: rgba(17,19,22,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; padding-bottom: 6px; flex-wrap: wrap; }
+.brand { font-weight: 700; font-size: 19px; color: var(--text); text-decoration: none; }
+.brand { color: var(--covid); } .brand span { color: var(--text); }
+.ticker { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.ticker-price { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ticker-chg { font-variant-numeric: tabular-nums; font-weight: 600; }
+.up { color: var(--up); } .down { color: var(--down); }
+.status { font-size: 12px; color: var(--text-3); display: inline-flex; align-items: center; gap: 5px; }
+.status i { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); display: inline-block; }
+.status.live i { background: var(--up); box-shadow: 0 0 0 3px rgba(63,178,127,.18); }
+.status.poll i { background: #c9a227; }
+.status.off i { background: var(--down); }
+.nav { display: flex; gap: 18px; padding-bottom: 8px; font-size: 14px; }
+.nav a { color: var(--text-2); text-decoration: none; }
+.nav a:hover { color: var(--text); }
+
+main { padding-top: 18px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 18px; }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+h1, h2 { margin: 0; font-size: 21px; line-height: 1.25; }
+.sub { margin: 4px 0 0; color: var(--text-2); font-size: 13.5px; max-width: 720px; }
+
+.controls { display: flex; gap: 6px; }
+button { font: inherit; font-size: 13px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 11px; cursor: pointer; }
+button:hover { color: var(--text); }
+button.on { color: var(--text); border-color: var(--text-3); background: #2a2e35; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 10px; margin: 6px 0 14px; }
+.stat { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+.stat .k { font-size: 12px; color: var(--text-2); }
+.stat .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat .n { font-size: 12px; color: var(--text-3); }
+
+.legend { display: flex; gap: 18px; font-size: 13.5px; color: var(--text); margin-bottom: 4px; flex-wrap: wrap; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend b { width: 22px; height: 3px; border-radius: 2px; display: inline-block; }
+
+.chart-box { position: relative; min-height: 300px; }
+#chart { width: 100%; }
+.chart-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--text-2); text-align: center; padding: 20px; }
+.chart-msg:empty { display: none; }
+.tip { position: absolute; pointer-events: none; background: #0d0f12; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; min-width: 190px; z-index: 5; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.tip .d { color: var(--text-2); margin-bottom: 4px; }
+.tip .r { display: flex; align-items: center; gap: 7px; font-variant-numeric: tabular-nums; }
+.tip .r b { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.tip .r .x { margin-left: auto; font-weight: 700; padding-left: 10px; }
+.tip .r .p { color: var(--text-2); }
+
+.uplot { font-family: inherit; }
+.u-legend { display: none; }
+
+.more { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.more summary { cursor: pointer; color: var(--text-2); font-size: 14px; }
+.settings { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; padding: 10px 0 4px; }
+.settings label { display: flex; flex-direction: column; font-size: 13px; color: var(--text-2); gap: 4px; }
+.settings input { font: inherit; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; }
+.hint { flex-basis: 100%; margin: 0; font-size: 12.5px; color: var(--text-3); }
+.table-wrap { max-height: 360px; overflow: auto; margin-top: 8px; }
+table { border-collapse: collapse; font-size: 13px; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 4px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { position: sticky; top: 0; background: var(--surface); color: var(--text-2); font-weight: 600; }
+.foot { font-size: 12px; color: var(--text-3); margin: 10px 0 0; }
+
+.posts { display: grid; gap: 14px; }
+.post { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.post:last-child { border-bottom: 0; padding-bottom: 0; }
+.post time { font-size: 12.5px; color: var(--text-3); }
+.post h3 { margin: 2px 0 6px; font-size: 18px; }
+.post p { margin: 0 0 8px; color: var(--text); white-space: pre-line; }
+.post img { max-width: 100%; border-radius: 8px; margin: 6px 0; }
+
+.headlines { list-style: none; margin: 0; padding: 0; }
+.headlines li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.headlines li:last-child { border-bottom: 0; }
+.headlines a { color: var(--text); text-decoration: none; font-weight: 500; }
+.headlines a:hover { color: var(--now); text-decoration: underline; }
+.headlines .meta { font-size: 12px; color: var(--text-3); }
+
+.footer { color: var(--text-3); font-size: 12.5px; padding-bottom: 30px; }
+
+@media (max-width: 560px) {
+  .card { padding: 14px; }
+  h1 { font-size: 18px; }
+  .stat .v { font-size: 17px; }
+}
