@@ -86,7 +86,7 @@
     const from = candles.length && candles[0].t <= HISTORY_START + 2 * DAY
       ? candles[candles.length - 1].t - 3 * DAY
       : HISTORY_START;
-    let source = candles.length ? 'copia guardada' : '';
+    let source = '';
     const errors = [];
     for (const [name, fn] of [['Binance', binanceDaily], ['Coinbase', coinbaseDaily]]) {
       try {
@@ -109,7 +109,7 @@
         try {
           const j = await fetchJSON('https://data-api.binance.vision/api/v3/ticker/24hr?symbol=BTCUSDT', 8000);
           onTick({ price: +j.lastPrice, open24h: +j.openPrice, at: Date.now(), via: 'Binance' });
-          onStatus('poll', 'cada 10 s');
+          onStatus('poll');
         } catch (_) {
           try {
             const [t, s] = await Promise.all([
@@ -117,8 +117,8 @@
               fetchJSON('https://api.exchange.coinbase.com/products/BTC-USD/stats', 8000)
             ]);
             onTick({ price: +t.price, open24h: +s.open, at: Date.now(), via: 'Coinbase' });
-            onStatus('poll', 'cada 10 s');
-          } catch (_) { onStatus('off', 'sin conexión'); }
+            onStatus('poll');
+          } catch (_) { onStatus('off'); }
         }
       };
       once();
@@ -151,7 +151,7 @@
           tick = { price: +m.price, open24h: +m.open_24h, at: Date.parse(m.time) || undefined, via: 'Coinbase' };
         }
         if (!tick || !(tick.price > 0)) return;
-        if (!gotData) { gotData = true; retry = 0; clearInterval(pollTimer); pollTimer = null; onStatus('live', 'en directo · ' + tick.via); }
+        if (!gotData) { gotData = true; retry = 0; clearInterval(pollTimer); pollTimer = null; onStatus('live', tick.via); }
         if (!tick.at) tick.at = Date.now();
         onTick(tick);
       };

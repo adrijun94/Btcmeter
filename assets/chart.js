@@ -2,20 +2,40 @@
 (function () {
   'use strict';
   const { DAY } = window.BTCData;
+  const I = window.I18N;
   const COLORS = { covid: '#d9821f', now: '#4a9de8', text: '#a4a9b1', text1: '#e9eaec', grid: '#2c3036', surface: '#17191d' };
   const FROM = -30, TO = 183; // de un mes antes del mínimo a seis meses después
-  const BASE_WINDOW = 3; // el "mínimo" se busca ±3 días alrededor del día 0
+  const BASE_WINDOW = 3;      // el "mínimo" se busca ±3 días alrededor del día 0
+  const MIN_SPAN = 7;         // zoom máximo: una semana
 
-  const fmtUSD = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
-  const fmtDate = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-  const fmtMonth = new Intl.DateTimeFormat('es-ES', { month: 'short', year: 'numeric', timeZone: 'UTC' });
-  const fmtAxisUSD = (v) => {
-    if (v < 1000) return '$' + Math.round(v);
-    const k = Math.round(v / 100) / 10;
-    return '$' + (Number.isInteger(k) ? String(k) : k.toFixed(1).replace('.', ',')) + 'k';
+  // ---- formatos según el idioma ----
+  const cache = {};
+  function nf(kind) {
+    const key = I.locale + kind;
+    if (!cache[key]) {
+      const l = I.locale;
+      cache[key] = {
+        usd: () => new Intl.NumberFormat(l, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }),
+        date: () => new Intl.DateTimeFormat(l, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }),
+        month: () => new Intl.DateTimeFormat(l, { month: 'short', year: 'numeric', timeZone: 'UTC' }),
+        dec1: () => new Intl.NumberFormat(l, { maximumFractionDigits: 1 }),
+        dec2: () => new Intl.NumberFormat(l, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        int: () => new Intl.NumberFormat(l, { maximumFractionDigits: 0 })
+      }[kind]();
+    }
+    return cache[key];
+  }
+  const fmtUSD = { format: (v) => nf('usd').format(v) };
+  const fmtDate = { format: (v) => nf('date').format(v) };
+  const fmtMonth = { format: (v) => nf('month').format(v) };
+  const fmtAxisUSD = (v) => v < 1000 ? '$' + nf('int').format(v) : '$' + nf('dec1').format(Math.round(v / 100) / 10) + 'k';
+  const fmtX = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + I.t('day.suffix');
+  const fmtMult = (v) => (v >= 10 ? nf('dec1').format(v) : nf('dec2').format(v)) + '×';
+  const fmtRise = (m) => {
+    const p = (m - 1) * 100;
+    const s = Math.abs(p) >= 100 ? nf('int').format(Math.abs(p)) : nf('dec1').format(Math.abs(p));
+    return (p > 0.05 ? '+' : p < -0.05 ? '−' : '') + s + ' %';
   };
-  const fmtX = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + 'd';
-  const fmtMult = (v) => (v >= 10 ? v.toFixed(1) : v.toFixed(2)).replace('.', ',') + '×';
 
   function byDay(candles) { const m = new Map(); for (const c of candles) m.set(c.t, c); return m; }
 
@@ -50,36 +70,75 @@
 
   function lastIdx(arr) { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return i; return -1; }
 
-  function create(el, tipEl, labels) {
-    let u = null, model = null, range = 'all';
+  // Marcas "redondas" de precio para cada eje (escala logarítmica).
+  const NICE = [[1], [1, 2, 5], [1, 1.5, 2, 3, 5, 7], [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9]];
+  function priceTicks(lo, hi) {
+    let best = [];
+    for (const set of NICE) {
+      const t = [];
+      for (let e = Math.floor(Math.log10(lo)) - 1; e <= Math.ceil(Math.log10(hi)); e++)
+        for (const m of set) { const v = m * Math.pow(10, e); if (v >= lo && v <= hi) t.push(v); }
+      if (t.length <= 8) best = t; else break;
+    }
+    return best.length >= 3 ? best : linearTicks(lo, hi);
+  }
+  // Para rangos estrechos (con zoom): marcas a paso fijo 1-2-5.
+  function linearTicks(lo, hi) {
+    const mag = Math.pow(10, Math.floor(Math.log10(Math.max(hi - lo, 1e-9))) - 1);
+    for (const k of [1, 2, 2.5, 5, 10, 20, 25, 50, 100]) {
+      const step = k * mag, out = [];
+      for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toPrecision(12));
+      if (out.length <= 7) return out;
+    }
+    return [lo, hi];
+  }
+  // Marcas del eje normalizado (subida desde el mínimo): 0 %, +10 %, +25 %…
+  const RISES = [0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500, 700, 1000, 1500, 2000];
+  function riseTicks(lo, hi) {
+    const all = RISES.map(p => 1 + p / 100).filter(m => m >= lo * 0.999 && m <= hi * 1.001);
+    if (all.length < 3) return linearTicks((lo - 1) * 100, (hi - 1) * 100).map(p => 1 + p / 100);
+    if (all.length <= 8) return all;
+    const out = [], n = 7, a = Math.log(all[0]), b = Math.log(all[all.length - 1]);
+    for (let k = 0; k <= n; k++) {
+      const target = a + (b - a) * k / n;
+      const best = all.reduce((p, c) => Math.abs(Math.log(c) - target) < Math.abs(Math.log(p) - target) ? c : p);
+      if (!out.includes(best)) out.push(best);
+    }
+    return out;
+  }
 
+  function create(el, tipEl, labels, onZoom) {
+    let u = null, model = null, mode = 'prices';
+    let preset = [FROM, TO], view = [FROM, TO], stack = [];
+
+    const isMax = () => !!el.closest('.max');
     function size() {
       const w = el.clientWidth || 600;
+      if (isMax()) {
+        const top = el.getBoundingClientRect().top;
+        return { width: w, height: Math.max(260, Math.round(window.innerHeight - top - 40)) };
+      }
       return { width: w, height: Math.max(300, Math.min(480, Math.round(w * 0.5))) };
     }
 
-    function xRange() {
-      if (range === 'all') return [FROM, TO];
-      const [a, b] = String(range).split(',').map(Number); return [Math.max(FROM, a), Math.min(TO, b)];
+    function notify() { onZoom && onZoom({ canUndo: stack.length > 0, zoomed: view[0] !== preset[0] || view[1] !== preset[1] }); }
+    function applyView() { if (u) u.setScale('x', { min: view[0], max: view[1] }); notify(); }
+    function clamp(a, b) {
+      let span = Math.max(MIN_SPAN, b - a);
+      span = Math.min(span, TO - FROM);
+      a = Math.max(FROM, Math.min(a, TO - span));
+      return [Math.round(a), Math.round(a + span)];
+    }
+    function zoomTo(a, b) {
+      const next = clamp(a, b);
+      if (next[0] === view[0] && next[1] === view[1]) return;
+      stack.push(view); view = next; applyView();
     }
 
     function xSplits(u, ax, min, max) {
-      const span = max - min, step = span > 150 ? 30 : span > 60 ? 15 : 7;
+      const span = max - min, room = Math.max(2, Math.floor(u.bbox.width / (devicePixelRatio || 1) / 56));
+      const step = [1, 2, 7, 15, 30, 60, 90].find(s => span / s <= room) || 90;
       const out = []; for (let v = Math.ceil(min / step) * step; v <= max; v += step) out.push(v); return out;
-    }
-
-    // Marcas de precio "redondas" para cada eje: el eje izquierdo usa el mínimo
-    // de 2020 y el derecho el mínimo actual (las dos líneas comparten la escala ×).
-    const NICE = [[1], [1, 2, 5], [1, 1.5, 2, 3, 5, 7], [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9]];
-    function priceTicks(lo, hi) {
-      let best = [];
-      for (const set of NICE) {
-        const t = [];
-        for (let e = Math.floor(Math.log10(lo)) - 1; e <= Math.ceil(Math.log10(hi)); e++)
-          for (const m of set) { const v = m * Math.pow(10, e); if (v >= lo && v <= hi) t.push(v); }
-        if (t.length <= 8) best = t; else break;
-      }
-      return best.length >= 2 ? best : [lo, hi];
     }
     const splitsFor = (key) => (u, ax, min, max) => {
       const base = model && model[key];
@@ -93,7 +152,6 @@
       const { left, top, width, height } = u.bbox;
       ctx.save();
       ctx.beginPath(); ctx.rect(left, top, width, height); ctx.clip();
-      // línea vertical en el día 0 y línea horizontal en 1×
       ctx.setLineDash([4 * dpr, 4 * dpr]); ctx.lineWidth = 1 * dpr;
       const x0 = u.valToPos(0, 'x', true), y1 = u.valToPos(1, 'y', true);
       ctx.strokeStyle = 'rgba(217,130,31,.7)';
@@ -101,20 +159,18 @@
       ctx.strokeStyle = 'rgba(164,169,177,.55)';
       ctx.beginPath(); ctx.moveTo(left, y1); ctx.lineTo(left + width, y1); ctx.stroke();
       ctx.setLineDash([]);
-      // círculo en el mínimo (día 0, 1×)
-      ctx.lineWidth = 2 * dpr; ctx.strokeStyle = COLORS.surface; ctx.fillStyle = COLORS.surface;
+      ctx.lineWidth = 2 * dpr; ctx.fillStyle = COLORS.surface;
       ctx.beginPath(); ctx.arc(x0, y1, 7 * dpr, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = COLORS.now; ctx.beginPath(); ctx.arc(x0, y1, 5 * dpr, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
 
-      // etiquetas directas al final de cada línea (texto neutro + punto de color)
+      // etiquetas directas al final de cada línea
       ctx.save();
       ctx.font = `${12 * dpr}px system-ui, sans-serif`;
       ctx.textBaseline = 'middle';
       const ends = [];
       [[1, labels.a, COLORS.covid], [2, labels.b, COLORS.now]].forEach(([si, text, color]) => {
-        const data = u.data[si];
-        const [xmin, xmax] = [u.scales.x.min, u.scales.x.max];
+        const data = u.data[si], xmin = u.scales.x.min, xmax = u.scales.x.max;
         let i = -1;
         for (let k = data.length - 1; k >= 0; k--) if (data[k] != null && u.data[0][k] <= xmax && u.data[0][k] >= xmin) { i = k; break; }
         if (i < 0) return;
@@ -127,7 +183,7 @@
       for (const e of ends) {
         const tw = ctx.measureText(e.text).width;
         let x = e.x + 8 * dpr;
-        if (x + tw + 14 * dpr > left + width) x = e.x - tw - 22 * dpr; // no salirse por la derecha
+        if (x + tw + 14 * dpr > left + width) x = e.x - tw - 22 * dpr;
         const y = Math.min(top + height - 8 * dpr, Math.max(top + 8 * dpr, e.y - 12 * dpr));
         ctx.fillStyle = 'rgba(23,25,29,.85)';
         ctx.fillRect(x - 3 * dpr, y - 9 * dpr, tw + 20 * dpr, 18 * dpr);
@@ -141,12 +197,13 @@
       const i = u.cursor.idx;
       if (i == null || !model) { tipEl.hidden = true; return; }
       const d = model.xs[i];
+      const rel = mode === 'norm' ? fmtRise : fmtMult;
       const rows = [];
-      if (model.ya[i] != null) rows.push([COLORS.covid, labels.a, fmtDate.format(model.anchorA + d * DAY), model.pa[i], model.ya[i]]);
-      if (model.yb[i] != null) rows.push([COLORS.now, labels.b, fmtDate.format(model.anchorB + d * DAY), model.pb[i], model.yb[i]]);
+      if (model.ya[i] != null) rows.push([COLORS.covid, fmtDate.format(model.anchorA + d * DAY), model.pa[i], model.ya[i]]);
+      if (model.yb[i] != null) rows.push([COLORS.now, fmtDate.format(model.anchorB + d * DAY), model.pb[i], model.yb[i]]);
       if (!rows.length) { tipEl.hidden = true; return; }
-      tipEl.innerHTML = `<div class="d">Día ${fmtX(d)} desde el mínimo</div>` + rows.map(r =>
-        `<div class="r"><b style="background:${r[0]}"></b><span>${r[2]}</span><span class="p">${fmtUSD.format(r[3])}</span><span class="x">${fmtMult(r[4])}</span></div>`).join('');
+      tipEl.innerHTML = `<div class="d">${I.t('tip.day', { d: fmtX(d) })}</div>` + rows.map(r =>
+        `<div class="r"><b style="background:${r[0]}"></b><span>${r[1]}</span><span class="p">${fmtUSD.format(r[2])}</span><span class="x">${rel(r[3])}</span></div>`).join('');
       tipEl.hidden = false;
       const box = el.parentElement.getBoundingClientRect(), over = u.over.getBoundingClientRect();
       const cx = over.left - box.left + u.cursor.left, cy = over.top - box.top + u.cursor.top;
@@ -156,57 +213,92 @@
       tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
     }
 
+    function onSelect(u) {
+      const s = u.select;
+      if (s.width > 4) {
+        const a = u.posToVal(s.left, 'x'), b = u.posToVal(s.left + s.width, 'x');
+        u.setSelect({ left: 0, top: 0, width: 0, height: 0 }, false);
+        zoomTo(a, b);
+      }
+    }
+
+    function axes() {
+      const base = { stroke: COLORS.text, grid: { stroke: COLORS.grid, width: 1 }, ticks: { stroke: COLORS.grid, width: 1, size: 4 }, font: '12px system-ui, sans-serif', labelSize: 22, labelFont: '600 12px system-ui, sans-serif' };
+      const x = { ...base, splits: xSplits, values: (u, vals) => vals.map(fmtX) };
+      if (mode === 'norm') {
+        return [x, { ...base, scale: 'y', side: 1, size: 70, splits: (u, ax, min, max) => riseTicks(min, max),
+          values: (u, vals) => vals.map(fmtRise), label: I.t('axis.norm') }];
+      }
+      return [x,
+        { ...base, scale: 'y', side: 3, size: 62, grid: { show: false }, splits: splitsFor('baseA'), values: valuesFor('baseA'),
+          label: I.t('axis.price', { label: labels.a }), stroke: COLORS.covid },
+        { ...base, scale: 'y', side: 1, size: 66, splits: splitsFor('baseB'), values: valuesFor('baseB'),
+          label: I.t('axis.price', { label: labels.b }), stroke: COLORS.now }];
+    }
+
     function build() {
-      const axisBase = { stroke: COLORS.text, grid: { stroke: COLORS.grid, width: 1 }, ticks: { stroke: COLORS.grid, width: 1, size: 4 }, font: '12px system-ui, sans-serif' };
+      if (u) { u.destroy(); u = null; }
+      tipEl.hidden = true;
       const opts = {
         ...size(),
-        padding: [10, 4, 0, 4],
+        padding: [10, 4, 0, mode === 'norm' ? 14 : 4],
         legend: { show: false },
-        cursor: { y: false, drag: { x: false, y: false }, points: { size: 8, width: 2, fill: COLORS.surface } },
+        cursor: { y: false, drag: { x: true, y: false, setScale: false }, points: { size: 8, width: 2, fill: COLORS.surface } },
         scales: {
-          x: { time: false, range: () => xRange() },
-          y: { distr: 3, log: 2, range: (u, min, max) => [Math.min(0.95, min / 1.06), Math.max(1.5, max * 1.08)] }
+          x: { time: false, range: () => view },
+          y: { distr: 3, log: 2, range: (u, min, max) => {
+            // con el día 0 a la vista se ve siempre la línea del mínimo; con zoom, la escala se ajusta a lo visible
+            const withLow = view[0] <= 0 && view[1] >= 0;
+            return withLow ? [Math.min(0.95, min / 1.06), Math.max(1.5, max * 1.08)] : [min / 1.04, max * 1.04];
+          } }
         },
-        axes: [
-          { ...axisBase, splits: xSplits, values: (u, vals) => vals.map(fmtX) },
-          { ...axisBase, scale: 'y', side: 3, size: 62, grid: { show: false }, splits: splitsFor('baseA'), values: valuesFor('baseA'),
-            label: labels.a + ' (US$)', labelSize: 22, labelFont: '600 12px system-ui, sans-serif', stroke: COLORS.covid },
-          { ...axisBase, scale: 'y', side: 1, size: 66, splits: splitsFor('baseB'), values: valuesFor('baseB'),
-            label: labels.b + ' (US$)', labelSize: 22, labelFont: '600 12px system-ui, sans-serif', stroke: COLORS.now }
-        ],
+        axes: axes(),
         series: [
           {},
           { label: labels.a, stroke: COLORS.covid, width: 2, spanGaps: false, points: { show: false } },
           { label: labels.b, stroke: COLORS.now, width: 2.25, spanGaps: false, points: { show: false } }
         ],
-        hooks: { draw: [drawOverlay], setCursor: [showTip] }
+        hooks: { draw: [drawOverlay], setCursor: [showTip], setSelect: [onSelect] }
       };
       u = new uPlot(opts, [model.xs, model.ya, model.yb], el);
       u.over.addEventListener('mouseleave', () => { tipEl.hidden = true; });
+      u.over.addEventListener('dblclick', () => api.undo());
+      notify();
     }
 
-    return {
+    const api = {
       update(m, newLabels) {
         model = m;
+        const labelsChanged = newLabels && (newLabels.a !== labels.a || newLabels.b !== labels.b);
         if (newLabels) Object.assign(labels, newLabels);
-        if (!u) { build(); return; }
-        u.series[1].label = labels.a; u.series[2].label = labels.b;
-        u.axes[1].label = labels.a + ' (US$)'; u.axes[2].label = labels.b + ' (US$)';
-        const { left, top } = u.cursor; // conservar la ficha si el ratón está encima
+        if (!u || labelsChanged) { build(); return; }
+        const { left, top } = u.cursor;
         u.setData([m.xs, m.ya, m.yb]);
-        u.setScale('x', { min: xRange()[0], max: xRange()[1] });
+        u.setScale('x', { min: view[0], max: view[1] });
         if (left >= 0 && top >= 0 && !tipEl.hidden) u.setCursor({ left, top });
       },
-      setRange(r) { range = r; if (u) u.setScale('x', { min: xRange()[0], max: xRange()[1] }); },
+      setRange(r) {
+        const p = r === 'all' ? [FROM, TO] : String(r).split(',').map(Number);
+        view = clamp(p[0], p[1]); preset = view.slice(); stack = []; applyView();
+      },
+      setMode(m) { if (m !== mode) { mode = m; if (model) build(); } },
+      rebuild() { if (model) build(); },
+      zoomIn() { const c = (view[0] + view[1]) / 2, h = (view[1] - view[0]) / 4; zoomTo(c - h, c + h); },
+      zoomOut() { const c = (view[0] + view[1]) / 2, h = (view[1] - view[0]); zoomTo(c - h, c + h); },
+      undo() { if (stack.length) { view = stack.pop(); applyView(); } },
+      reset() { stack = []; view = preset.slice(); applyView(); },
       resize() { if (u) u.setSize(size()); }
     };
+    return api;
   }
 
   function tableHTML(m, labels) {
-    let h = `<thead><tr><th>Día</th><th>Fecha (${labels.a})</th><th>Precio</th><th>×</th><th>Fecha (${labels.b})</th><th>Precio</th><th>×</th></tr></thead><tbody>`;
+    const t = I.t;
+    let h = `<thead><tr><th>${t('table.day')}</th><th>${t('table.date', { label: labels.a })}</th><th>${t('table.price')}</th><th>×</th><th>${t('table.date', { label: labels.b })}</th><th>${t('table.price')}</th><th>×</th></tr></thead><tbody>`;
+    const last = lastIdx(m.yb);
     for (let i = 0; i < m.xs.length; i++) {
       const d = m.xs[i];
-      if (d % 10 !== 0 && i !== lastIdx(m.yb)) continue;
+      if (d % 5 !== 0 && i !== last) continue;
       if (m.ya[i] == null && m.yb[i] == null) continue;
       const cell = (p, y) => y == null ? '<td>—</td><td>—</td>' : `<td>${fmtUSD.format(p)}</td><td>${fmtMult(y)}</td>`;
       h += `<tr><td>${fmtX(d)}</td><td>${fmtDate.format(m.anchorA + d * DAY)}</td>${cell(m.pa[i], m.ya[i])}<td>${fmtDate.format(m.anchorB + d * DAY)}</td>${cell(m.pb[i], m.yb[i])}</tr>`;
@@ -214,5 +306,5 @@
     return h + '</tbody>';
   }
 
-  window.BTCChart = { create, compute, lowestDay, tableHTML, lastIdx, fmtUSD, fmtDate, fmtMonth, fmtMult, fmtX, COLORS };
+  window.BTCChart = { create, compute, lowestDay, tableHTML, lastIdx, fmtUSD, fmtDate, fmtMonth, fmtMult, fmtRise, fmtX, COLORS };
 })();

@@ -6,8 +6,12 @@
   const ANCHOR_KEY = 'btcmeter.anchors.v1';
   const COVID_SEARCH = [Date.UTC(2020, 1, 15), Date.UTC(2020, 3, 15)];
   const RECENT_DAYS = 90;
-  const fmtPct = (v) => (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1).replace('.', ',') + ' %';
-  const fmtTime = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const I = window.I18N, t = I.t;
+  const MODE_KEY = 'btcmeter.ymode';
+  const fmtPct = (v) => (v >= 0 ? '+' : '−') + new Intl.NumberFormat(I.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.abs(v * 100)) + ' %';
+  const fmtTime = (d) => new Intl.DateTimeFormat(I.locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(d);
+  let yMode = (() => { try { return localStorage.getItem(MODE_KEY) === 'norm' ? 'norm' : 'prices'; } catch (_) { return 'prices'; } })();
+  let status = { kind: '', via: '' };
 
   let candles = readCache();
   let live = null;           // último tick
@@ -47,17 +51,17 @@
     if (!candles.length) return;
     applyLive();
     const { a, b } = anchors();
-    if (a == null || b == null) { $('chartMsg').textContent = 'Faltan datos para alguna de las dos fechas elegidas.'; return; }
+    if (a == null || b == null) { $('chartMsg').textContent = t('msg.noData'); return; }
     const m = C.compute(candles, a, b);
-    if (!m.baseA || !m.baseB) { $('chartMsg').textContent = 'Faltan datos de precio alrededor del día 0 elegido.'; return; }
+    if (!m.baseA || !m.baseB) { $('chartMsg').textContent = t('msg.noBase'); return; }
     $('chartMsg').textContent = '';
     const labels = { a: 'BTC · ' + C.fmtMonth.format(a), b: 'BTC · ' + C.fmtMonth.format(b) };
-    if (!chart) chart = C.create($('chart'), $('tip'), labels);
+    if (!chart) { chart = C.create($('chart'), $('tip'), labels, onZoom); chart.setMode(yMode); }
     chart.update(m, labels);
 
     $('legend').innerHTML =
-      `<span><b style="background:${C.COLORS.covid}"></b>${labels.a} (caída COVID)</span>` +
-      `<span><b style="background:${C.COLORS.now}"></b>${labels.b} (caída actual)</span>`;
+      `<span><b style="background:${C.COLORS.covid}"></b>${labels.a} (${t('legend.covid')})</span>` +
+      `<span><b style="background:${C.COLORS.now}"></b>${labels.b} (${t('legend.now')})</span>`;
     $('anchorA').value = toInput(a); $('anchorB').value = toInput(b);
     $('dataTable').innerHTML = C.tableHTML(m, labels);
 
@@ -67,17 +71,16 @@
     const iNow = C.lastIdx(m.yb), dNow = iNow >= 0 ? m.xs[iNow] : 0;
     const covidSame = m.ya[iNow], iHalf = m.xs.indexOf(182), covidHalf = m.ya[iHalf];
     let html = '';
-    html += stat('Desde el mínimo actual', fmtPct(price / m.baseB - 1), `mínimo ${C.fmtUSD.format(m.baseB)} · ${C.fmtDate.format(b)}`, price >= m.baseB ? 'up' : 'down');
-    html += stat('Días desde el mínimo', String(dNow), `${C.fmtMult(price / m.baseB)} el mínimo`);
-    if (covidSame != null) html += stat(`En 2020, día ${C.fmtX(dNow)}`, C.fmtMult(covidSame), `${C.fmtDate.format(a + dNow * DAY)} · ${C.fmtUSD.format(m.pa[iNow])}`);
-    if (covidHalf != null) html += stat('En 2020, 6 meses después', C.fmtMult(covidHalf), `${C.fmtDate.format(a + 182 * DAY)} · ${C.fmtUSD.format(m.pa[iHalf])}`);
-    html += stat('Desde el máximo histórico', fmtPct(price / ath - 1), 'máximo ' + C.fmtUSD.format(ath), 'down');
+    html += stat(t('stat.fromLow'), fmtPct(price / m.baseB - 1), t('stat.lowNote', { price: C.fmtUSD.format(m.baseB), date: C.fmtDate.format(b) }), price >= m.baseB ? 'up' : 'down');
+    html += stat(t('stat.days'), String(dNow), t('stat.timesLow', { x: C.fmtMult(price / m.baseB) }));
+    if (covidSame != null) html += stat(t('stat.sameDay', { d: C.fmtX(dNow) }), C.fmtMult(covidSame), `${C.fmtDate.format(a + dNow * DAY)} · ${C.fmtUSD.format(m.pa[iNow])}`);
+    if (covidHalf != null) html += stat(t('stat.half'), C.fmtMult(covidHalf), `${C.fmtDate.format(a + 182 * DAY)} · ${C.fmtUSD.format(m.pa[iHalf])}`);
+    html += stat(t('stat.fromAth'), fmtPct(price / ath - 1), t('stat.athNote', { price: C.fmtUSD.format(ath) }), 'down');
     $('stats').innerHTML = html;
 
-    $('chartFoot').textContent =
-      `Velas diarias en UTC (${source || 'copia guardada'}); el último punto se mueve con el precio en directo. ` +
-      `El día 0 de cada línea es su día de precio más bajo; las dos líneas comparten la escala relativa a su mínimo (el mismo nivel = la misma subida en %), y cada eje la traduce al precio de su ciclo. ` +
-      (live ? `Último precio: ${fmtTime.format(live.at)} (${live.via}).` : '');
+    $('chartFoot').textContent = t('foot.text', { source: source || t('foot.saved') }) +
+      (live ? ' ' + t('foot.last', { time: fmtTime(live.at), via: live.via }) : '');
+    $('chartSub').textContent = t(yMode === 'norm' ? 'chart.sub.norm' : 'chart.sub.prices');
   }
 
   function scheduleRender() {
@@ -92,39 +95,82 @@
       candles = res.candles; source = res.source;
       render();
     } else if (!candles.length) {
-      $('chartMsg').textContent = 'No se pudieron descargar los precios. Se reintentará en un minuto.';
+      $('chartMsg').textContent = t('msg.failed');
       setTimeout(refresh, 60000);
     }
   }
 
   let headerFrame = 0;
-  function onTick(t) {
+  function onTick(tick) {
     const first = !live;
-    if (!(t.open24h > 0) && live) t.open24h = live.open24h;
-    live = t;
+    if (!(tick.open24h > 0) && live) tick.open24h = live.open24h;
+    live = tick;
     if (!headerFrame) headerFrame = requestAnimationFrame(() => {
       headerFrame = 0;
       $('livePrice').textContent = C.fmtUSD.format(live.price);
       if (live.open24h > 0) {
         const ch = live.price / live.open24h - 1, el = $('liveChange');
-        el.textContent = fmtPct(ch) + ' 24 h'; el.className = 'ticker-chg ' + (ch >= 0 ? 'up' : 'down');
+        el.textContent = fmtPct(ch) + ' ' + t('chg.24h'); el.className = 'ticker-chg ' + (ch >= 0 ? 'up' : 'down');
       }
       document.title = C.fmtUSD.format(live.price) + ' · BTCmeter';
     });
     if (first) render(); else scheduleRender();
   }
 
-  function onStatus(kind, text) {
+  function onStatus(kind, via) {
+    status = { kind, via: via || status.via };
     const el = $('liveStatus');
     el.className = 'status ' + kind;
-    el.querySelector('span').textContent = text;
+    el.querySelector('span').textContent = kind === 'live' ? t('status.live', { via: status.via }) : t('status.' + kind);
   }
 
-  // Controles
-  document.querySelectorAll('.controls button').forEach(btn => btn.addEventListener('click', () => {
-    document.querySelectorAll('.controls button').forEach(b => b.classList.toggle('on', b === btn));
+  // ---- controles del gráfico ----
+  function onZoom(z) {
+    $('zoomUndo').disabled = !z.canUndo;
+    $('zoomReset').disabled = !z.zoomed;
+  }
+  function choose(group, btn) { group.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn)); }
+  $('rangeButtons').querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+    choose($('rangeButtons'), btn);
     chart && chart.setRange(btn.dataset.range);
   }));
+  function setYMode(m) {
+    yMode = m;
+    try { localStorage.setItem(MODE_KEY, m); } catch (_) {}
+    choose($('yModeButtons'), $('yModeButtons').querySelector(`[data-ymode="${m}"]`));
+    $('chartSub').textContent = t(m === 'norm' ? 'chart.sub.norm' : 'chart.sub.prices');
+    chart && chart.setMode(m);
+  }
+  $('yModeButtons').querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => setYMode(btn.dataset.ymode)));
+  $('zoomIn').addEventListener('click', () => chart && chart.zoomIn());
+  $('zoomOut').addEventListener('click', () => chart && chart.zoomOut());
+  $('zoomUndo').addEventListener('click', () => chart && chart.undo());
+  $('zoomReset').addEventListener('click', () => chart && chart.reset());
+
+  // Pantalla completa: la API del navegador si existe; si no (iPhone), la tarjeta ocupa toda la ventana.
+  const card = $('grafico');
+  function setMax(on) {
+    card.classList.toggle('max', on);
+    document.body.classList.toggle('has-max', on);
+    const b = $('fullBtn');
+    b.dataset.i18nTitle = on ? 'full.off' : 'full.on';
+    b.textContent = on ? '✕' : '⛶';
+    I.apply();
+    setTimeout(() => chart && chart.resize(), 60);
+  }
+  $('fullBtn').addEventListener('click', async () => {
+    const on = !card.classList.contains('max');
+    if (on) {
+      setMax(true);
+      try { if (card.requestFullscreen) await card.requestFullscreen(); } catch (_) {}
+    } else {
+      if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch (_) {} }
+      setMax(false);
+    }
+  });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && card.classList.contains('max')) setMax(false); else chart && chart.resize(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && card.classList.contains('max')) setMax(false); });
+
   $('anchorA').addEventListener('change', e => { manual.a = fromInput(e.target.value) ?? undefined; saveManual(); render(); });
   $('anchorB').addEventListener('change', e => { manual.b = fromInput(e.target.value) ?? undefined; saveManual(); render(); });
   $('anchorsAuto').addEventListener('click', () => { manual = {}; saveManual(); render(); });
@@ -133,6 +179,22 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && Date.now() - lastFetch > 5 * 60000) refresh();
   });
+
+  // ---- idioma ----
+  const sel = $('langSelect');
+  sel.innerHTML = Object.entries(I.LANGS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
+  sel.value = I.lang;
+  sel.addEventListener('change', () => I.set(sel.value));
+  I.onChange(() => {
+    if (status.kind) onStatus(status.kind, status.via);
+    if (chart) { render(); chart.rebuild(); }
+    window.BTCNews.renderPosts($('posts'));
+    window.BTCNews.renderHeadlines($('headlines'), $('headlinesInfo'));
+    if (live) onTick(live);
+  });
+  I.apply();
+  if (!candles.length) $('chartMsg').textContent = t('msg.loading');
+  setYMode(yMode);
 
   // Arranque
   if (candles.length) render();

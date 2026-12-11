@@ -3,8 +3,12 @@
   'use strict';
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const safeUrl = (u) => { if (typeof u !== 'string' || !u.trim()) return null; try { const x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : null; } catch (_) { return null; } };
-  const fmtDay = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
-  const fmtShort = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const I = window.I18N, t = I.t;
+  const fmtDay = { format: (d) => new Intl.DateTimeFormat(I.locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(d) };
+  const fmtShort = { format: (d) => new Intl.DateTimeFormat(I.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(d) };
+  // Campos de una noticia: en español (titulo, texto…) o en inglés (title, text…);
+  // cada uno puede ser un texto o un objeto por idioma { "en": "…", "es": "…" }.
+  const field = (p, es, en) => I.pick(p[es] ?? p[en]);
 
   function parseDate(s) { if (!s) return null; const d = new Date(s); return isNaN(d) ? null : d; }
 
@@ -17,22 +21,24 @@
   async function renderPosts(el) {
     try {
       const posts = await getJSON('data/posts.json');
-      const list = (Array.isArray(posts) ? posts : []).filter(p => p && p.titulo && p.publicar !== false)
-        .sort((a, b) => (parseDate(b.fecha) || 0) - (parseDate(a.fecha) || 0));
-      if (!list.length) { el.innerHTML = '<p class="muted">Todavía no hay noticias.</p>'; return; }
+      const list = (Array.isArray(posts) ? posts : []).filter(p => p && field(p, 'titulo', 'title') && (p.publicar ?? p.publish) !== false)
+        .sort((a, b) => (parseDate(b.fecha ?? b.date) || 0) - (parseDate(a.fecha ?? a.date) || 0));
+      if (!list.length) { el.innerHTML = `<p class="muted">${esc(t('news.none'))}</p>`; return; }
       el.innerHTML = list.map(p => {
-        const d = parseDate(p.fecha);
-        const link = safeUrl(p.enlace), img = safeUrl(p.imagen);
+        const d = parseDate(p.fecha ?? p.date);
+        const title = field(p, 'titulo', 'title'), text = field(p, 'texto', 'text');
+        const link = safeUrl(field(p, 'enlace', 'link')), img = safeUrl(field(p, 'imagen', 'image'));
+        const external = link && new URL(link).origin !== location.origin;
         return `<article class="post">
           ${d ? `<time datetime="${esc(d.toISOString())}">${esc(fmtDay.format(d))}</time>` : ''}
-          <h3>${esc(p.titulo)}</h3>
+          <h3>${esc(title)}</h3>
           ${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ''}
-          ${p.texto ? `<p>${esc(p.texto)}</p>` : ''}
-          ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Leer más →</a>` : ''}
+          ${text ? `<p>${esc(text)}</p>` : ''}
+          ${link ? `<a href="${esc(link)}"${external ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(t('news.more'))}</a>` : ''}
         </article>`;
       }).join('');
     } catch (e) {
-      el.innerHTML = '<p class="muted">No se pudieron cargar las noticias.</p>';
+      el.innerHTML = `<p class="muted">${esc(t('news.failed'))}</p>`;
     }
   }
 
@@ -41,15 +47,15 @@
       const j = await getJSON('data/headlines.json');
       const items = (Array.isArray(j.items) ? j.items : []).filter(i => i && i.title && safeUrl(i.link));
       const upd = parseDate(j.updated);
-      if (upd) info.textContent = 'Recopilados automáticamente de medios especializados · actualizado ' + fmtShort.format(upd);
-      if (!items.length) { el.innerHTML = '<li class="muted">Aún no hay titulares (se cargan con la actualización automática).</li>'; return; }
+      info.textContent = upd ? t('head.updated', { date: fmtShort.format(upd) }) : t('head.info');
+      if (!items.length) { el.innerHTML = `<li class="muted">${esc(t('head.none'))}</li>`; return; }
       el.innerHTML = items.slice(0, 30).map(i => {
         const d = parseDate(i.date);
         return `<li><a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a>
           <div class="meta">${esc(i.source || '')}${d ? ' · ' + esc(fmtShort.format(d)) : ''}</div></li>`;
       }).join('');
     } catch (e) {
-      el.innerHTML = '<li class="muted">Aún no hay titulares (se cargan con la actualización automática).</li>';
+      el.innerHTML = `<li class="muted">${esc(t('head.none'))}</li>`;
     }
   }
 

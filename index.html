@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BTCmeter — noticias y gráficos de bitcoin</title>
-<meta name="description" content="Noticias y gráficos de bitcoin actualizados en directo. Comparación entre la caída del COVID (marzo 2020) y la caída actual.">
+<title>BTCmeter — bitcoin news and charts</title>
+<meta name="description" content="Live bitcoin news and charts. The COVID crash (March 2020) compared with the current crash.">
 <link rel="stylesheet" href="vendor/uPlot.min.css">
 <link rel="stylesheet" href="assets/style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23d9821f'/><text x='16' y='22' font-size='18' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>₿</text></svg>">
@@ -16,55 +16,73 @@
     <div class="ticker" aria-live="polite">
       <span class="ticker-price" id="livePrice">—</span>
       <span class="ticker-chg" id="liveChange"></span>
-      <span class="status" id="liveStatus" title="Estado de la conexión en directo"><i></i><span>conectando…</span></span>
+      <span class="status" id="liveStatus"><i></i><span data-i18n="status.connecting">connecting…</span></span>
     </div>
   </div>
   <nav class="wrap nav">
-    <a href="#grafico">Gráfico</a>
-    <a href="#noticias">Noticias</a>
-    <a href="#titulares">Titulares</a>
+    <a href="#grafico" data-i18n="nav.chart">Chart</a>
+    <a href="#noticias" data-i18n="nav.news">News</a>
+    <a href="#titulares" data-i18n="nav.headlines">Headlines</a>
+    <label class="lang"><span class="sr" data-i18n="lang">Language</span>
+      <select id="langSelect"></select>
+    </label>
   </nav>
 </header>
 
 <main class="wrap">
-  <section id="grafico" class="card">
+  <section id="grafico" class="card chart-card">
     <div class="card-head">
       <div>
-        <h1>Caída del COVID vs caída actual</h1>
-        <p class="sub">Las dos líneas empiezan en el mínimo de su caída (día 0). Eje izquierdo: precio de BTC en 2020. Eje derecho: precio de BTC en este ciclo. Escala logarítmica; se actualiza en directo con cada operación.</p>
-      </div>
-      <div class="controls" role="group" aria-label="Rango de días">
-        <button data-range="all" class="on">−1 a +6 meses</button>
-        <button data-range="-30,90">−1 a +3 meses</button>
-        <button data-range="-15,30">−15 a +30 días</button>
+        <h1 data-i18n="chart.title">COVID crash vs current crash</h1>
+        <p class="sub" id="chartSub"></p>
       </div>
     </div>
 
     <div class="stats" id="stats"></div>
 
-    <div class="legend" id="legend"></div>
-    <div class="chart-box">
-      <div id="chart" aria-label="Gráfico de la comparación"></div>
-      <div class="tip" id="tip" hidden></div>
-      <div class="chart-msg" id="chartMsg">Cargando datos de precio…</div>
+    <div class="toolbar">
+      <div class="controls" role="group" id="rangeButtons">
+        <button data-range="all" class="on" data-i18n="range.all">−1 to +6 months</button>
+        <button data-range="-30,90" data-i18n="range.3m">−1 to +3 months</button>
+        <button data-range="-15,30" data-i18n="range.short">−15 to +30 days</button>
+      </div>
+      <div class="controls" role="group" id="yModeButtons">
+        <button data-ymode="prices" class="on" data-i18n="y.prices">Prices</button>
+        <button data-ymode="norm" data-i18n="y.norm">Normalized</button>
+      </div>
+      <div class="controls icons" role="group">
+        <button id="zoomIn" data-i18n-title="zoom.in">＋</button>
+        <button id="zoomOut" data-i18n-title="zoom.out">－</button>
+        <button id="zoomUndo" data-i18n-title="zoom.undo" disabled>↶</button>
+        <button id="zoomReset" data-i18n-title="zoom.reset" disabled>⟲</button>
+        <button id="fullBtn" data-i18n-title="full.on">⛶</button>
+      </div>
     </div>
 
+    <div class="legend" id="legend"></div>
+    <div class="chart-box">
+      <div id="chart"></div>
+      <div class="tip" id="tip" hidden></div>
+      <div class="chart-msg" id="chartMsg"></div>
+    </div>
+    <p class="zoom-hint" data-i18n="zoom.hint"></p>
+
     <details class="more">
-      <summary>Ajustes de la comparación</summary>
+      <summary data-i18n="settings.summary">Comparison settings</summary>
       <div class="settings">
-        <label>Día 0 de la caída COVID
+        <label><span data-i18n="settings.a">Day 0 of the COVID crash</span>
           <input type="date" id="anchorA" min="2019-01-01">
         </label>
-        <label>Día 0 de la caída actual
+        <label><span data-i18n="settings.b">Day 0 of the current crash</span>
           <input type="date" id="anchorB" min="2019-01-01">
         </label>
-        <button id="anchorsAuto" type="button">Automático</button>
-        <p class="hint">En automático, el día 0 es el día con el precio más bajo: entre el 15/02/2020 y el 15/04/2020 para el COVID, y en los últimos 90 días para la caída actual (si el precio marca un mínimo nuevo, el gráfico se recoloca solo).</p>
+        <button id="anchorsAuto" type="button" data-i18n="settings.auto">Automatic</button>
+        <p class="hint" data-i18n="settings.hint"></p>
       </div>
     </details>
 
     <details class="more">
-      <summary>Ver los datos en tabla</summary>
+      <summary data-i18n="table.summary">Show the data as a table</summary>
       <div class="table-wrap"><table id="dataTable"></table></div>
     </details>
 
@@ -72,26 +90,27 @@
   </section>
 
   <section id="noticias" class="card">
-    <div class="card-head"><h2>Noticias</h2></div>
-    <div id="posts" class="posts"><p class="muted">Cargando…</p></div>
+    <div class="card-head"><h2 data-i18n="news.title">News</h2></div>
+    <div id="posts" class="posts"><p class="muted" data-i18n="loading">Loading…</p></div>
   </section>
 
   <section id="titulares" class="card">
     <div class="card-head">
       <div>
-        <h2>Titulares de bitcoin</h2>
-        <p class="sub" id="headlinesInfo">Recopilados automáticamente de medios especializados.</p>
+        <h2 data-i18n="head.title">Bitcoin headlines</h2>
+        <p class="sub" id="headlinesInfo" data-i18n="head.info">Collected automatically from specialised media.</p>
       </div>
     </div>
-    <ul id="headlines" class="headlines"><li class="muted">Cargando…</li></ul>
+    <ul id="headlines" class="headlines"><li class="muted" data-i18n="loading">Loading…</li></ul>
   </section>
 </main>
 
 <footer class="wrap footer">
-  <p>Datos de precio: Binance y Coinbase (API públicas). No es asesoramiento financiero.</p>
+  <p data-i18n="footer">Price data: Binance and Coinbase (public APIs). Not financial advice.</p>
 </footer>
 
 <script src="vendor/uPlot.iife.min.js"></script>
+<script src="assets/i18n.js"></script>
 <script src="assets/data.js"></script>
 <script src="assets/chart.js"></script>
 <script src="assets/news.js"></script>

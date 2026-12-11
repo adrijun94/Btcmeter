@@ -1,14 +1,14 @@
 [
   {
     "fecha": "2026-12-11",
-    "titulo": "Bienvenido a BTCmeter",
-    "texto": "Aquí publicaré noticias y gráficos sobre bitcoin.\nEl primero compara la caída del COVID (marzo de 2020) con la caída actual: las dos líneas empiezan en su precio mínimo (1×), así se ve cuánto subió BTC en los días siguientes en 2020 y cómo va ahora.",
+    "titulo": {
+      "en": "Welcome to BTCmeter",
+      "es": "Bienvenido a BTCmeter"
+    },
+    "texto": {
+      "en": "Bitcoin news and charts.\nThe first chart compares the COVID crash (March 2020) with the current crash: both lines start at their lowest price, so you can see how much BTC rose in the following months in 2020 and how it is doing now.",
+      "es": "Noticias y gráficos de bitcoin.\nEl primer gráfico compara la caída del COVID (marzo de 2020) con la caída actual: las dos líneas empiezan en su precio mínimo, así se ve cuánto subió BTC en los meses siguientes en 2020 y cómo va ahora."
+    },
     "enlace": "#grafico"
-  },
-  {
-    "fecha": "2026-12-10",
-    "titulo": "Ejemplo: cómo añadir una noticia",
-    "texto": "Copia uno de estos bloques en data/posts.json, cambia la fecha, el título y el texto, y guarda. La web se actualiza sola en uno o dos minutos. Para ocultar una noticia sin borrarla, añade \"publicar\": false.",
-    "publicar": true
   }
 ]

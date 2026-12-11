@@ -31,6 +31,15 @@ En GitHub abre `data/posts.json`, pulsa el lápiz (Edit), copia un bloque, cámb
 ```
 Separa los bloques con comas. `"publicar": false` oculta una noticia sin borrarla.
 
+**Varios idiomas (opcional):** la web está en inglés por defecto y se puede cambiar a español, alemán, francés y polaco. Si una noticia tiene un solo texto, se ve igual en todos los idiomas. Para traducirla, pon un texto por idioma (`en`, `es`, `de`, `fr`, `pl`); si falta un idioma se muestra el inglés:
+
+```json
+"titulo": { "en": "English title", "es": "Título en español" },
+"texto":  { "en": "English text",  "es": "Texto en español" }
+```
+
+Los textos fijos de la web están en `assets/i18n.js`.
+
 ## Notas
 
 - GitHub puede retrasar la tarea de cada 15 min unos minutos, y la **pausa si el repositorio pasa 60 días sin cambios**: publicar una noticia de vez en cuando lo evita (o reactívala en Actions).

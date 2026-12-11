@@ -109,3 +109,26 @@ th { position: sticky; top: 0; background: var(--surface); color: var(--text-2);
   h1 { font-size: 18px; }
   .stat .v { font-size: 17px; }
 }
+
+/* --- idioma --- */
+.nav { align-items: center; }
+.lang { margin-left: auto; }
+.lang select { font: inherit; font-size: 13px; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* --- barra de herramientas del gráfico --- */
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 8px; }
+.controls { flex-wrap: wrap; }
+.controls.icons { margin-left: auto; }
+.controls.icons button { min-width: 34px; font-size: 15px; line-height: 1; padding: 6px 8px; }
+button:disabled { opacity: .4; cursor: default; }
+.zoom-hint { margin: 4px 0 0; font-size: 12px; color: var(--text-3); }
+.u-select { background: rgba(74,157,232,.14); border-left: 1px solid rgba(74,157,232,.6); border-right: 1px solid rgba(74,157,232,.6); }
+
+/* --- pantalla completa --- */
+.chart-card.max { position: fixed; inset: 0; z-index: 100; margin: 0; border-radius: 0; border: 0; overflow: auto; display: flex; flex-direction: column; }
+.chart-card.max .stats, .chart-card.max .more, .chart-card.max .foot { display: none; }
+.chart-card.max .card-head { margin-bottom: 4px; }
+.chart-card.max .sub { display: none; }
+body.has-max { overflow: hidden; }
+@media (max-width: 560px) { .controls.icons { margin-left: 0; } }
