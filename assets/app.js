@@ -65,12 +65,12 @@
     const price = live ? live.price : candles[candles.length - 1].c;
     const ath = candles.reduce((mx, c) => Math.max(mx, c.h), 0);
     const iNow = C.lastIdx(m.yb), dNow = iNow >= 0 ? m.xs[iNow] : 0;
-    const covidSame = m.ya[iNow], covidYear = m.ya[m.xs.indexOf(365)];
+    const covidSame = m.ya[iNow], iHalf = m.xs.indexOf(182), covidHalf = m.ya[iHalf];
     let html = '';
     html += stat('Desde el mínimo actual', fmtPct(price / m.baseB - 1), `mínimo ${C.fmtUSD.format(m.baseB)} · ${C.fmtDate.format(b)}`, price >= m.baseB ? 'up' : 'down');
     html += stat('Días desde el mínimo', String(dNow), `${C.fmtMult(price / m.baseB)} el mínimo`);
     if (covidSame != null) html += stat(`En 2020, día ${C.fmtX(dNow)}`, C.fmtMult(covidSame), `${C.fmtDate.format(a + dNow * DAY)} · ${C.fmtUSD.format(m.pa[iNow])}`);
-    if (covidYear != null) html += stat('En 2020, un año después', C.fmtMult(covidYear), `${C.fmtDate.format(a + 365 * DAY)} · ${C.fmtUSD.format(m.pa[m.xs.indexOf(365)])}`);
+    if (covidHalf != null) html += stat('En 2020, 6 meses después', C.fmtMult(covidHalf), `${C.fmtDate.format(a + 182 * DAY)} · ${C.fmtUSD.format(m.pa[iHalf])}`);
     html += stat('Desde el máximo histórico', fmtPct(price / ath - 1), 'máximo ' + C.fmtUSD.format(ath), 'down');
     $('stats').innerHTML = html;
 

@@ -3,7 +3,7 @@
   'use strict';
   const { DAY } = window.BTCData;
   const COLORS = { covid: '#d9821f', now: '#4a9de8', text: '#a4a9b1', text1: '#e9eaec', grid: '#2c3036', surface: '#17191d' };
-  const FROM = -240, TO = 370;
+  const FROM = -30, TO = 183; // de un mes antes del mínimo a seis meses después
   const BASE_WINDOW = 3; // el "mínimo" se busca ±3 días alrededor del día 0
 
   const fmtUSD = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
@@ -60,11 +60,11 @@
 
     function xRange() {
       if (range === 'all') return [FROM, TO];
-      const n = +range; return [Math.max(FROM, -n), Math.min(TO, n)];
+      const [a, b] = String(range).split(',').map(Number); return [Math.max(FROM, a), Math.min(TO, b)];
     }
 
     function xSplits(u, ax, min, max) {
-      const span = max - min, step = span > 400 ? 120 : span > 200 ? 60 : span > 90 ? 30 : 15;
+      const span = max - min, step = span > 150 ? 30 : span > 60 ? 15 : 7;
       const out = []; for (let v = Math.ceil(min / step) * step; v <= max; v += step) out.push(v); return out;
     }
 
